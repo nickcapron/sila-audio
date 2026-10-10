@@ -10,8 +10,10 @@
 //       "vst/build/SILA_Tests_artefacts/Debug/SILA Tests.exe"
 
 #include "engine/Library.h"
+#include "engine/Trim.h"
 #include <juce_core/juce_core.h>
 #include <iostream>
+#include <vector>
 
 using namespace sila::engine;
 
@@ -80,6 +82,33 @@ int main()
     check ( isLibraryAudioFile (base.getChildFile ("y.AIFF")), ".AIFF accepted (case-insensitive)");
     check (! isLibraryAudioFile (base.getChildFile ("y.mp3")), ".mp3 rejected");
     check (! isLibraryAudioFile (base.getChildFile ("y.exe")), ".exe rejected");
+
+    std::cout << "leadingSilence / endAfterTrim" << std::endl;
+    {
+        const double sr = 48000.0;
+        std::vector<float> padded ((size_t) sr, 0.0f);          // 1 s: 500 ms silence, then a hit
+        for (int i = 24000; i < 24480; ++i)
+            padded[(size_t) i] = (i % 2 == 0) ? 0.8f : -0.8f;
+        const int lead = leadingSilence (padded.data(), (int) padded.size(), sr);
+        check (lead == 24000 - 48, "trims 500 ms of silence, keeping a 1 ms pre-roll (got " + juce::String (lead) + ")");
+
+        std::vector<float> tight = padded;                        // sound within the first ms
+        std::fill (tight.begin(), tight.end(), 0.0f);
+        tight[40] = 0.5f;
+        check (leadingSilence (tight.data(), (int) tight.size(), sr) == 0, "a sound that starts at once isn't trimmed");
+
+        std::vector<float> silent (4800, 0.0f);
+        check (leadingSilence (silent.data(), (int) silent.size(), sr) == 0, "a silent buffer isn't trimmed");
+
+        std::vector<float> hiss (48000, 0.001f);                  // -60 dB floor under a -1.9 dB hit
+        hiss[24000] = 0.8f;
+        check (leadingSilence (hiss.data(), (int) hiss.size(), sr) == 24000 - 48, "noise 50 dB below the peak counts as silence");
+
+        check (endAfterTrim (1.0f, 24000, 48000) == 1.0f, "an untrimmed end stays at 1");
+        check (std::abs (endAfterTrim (0.75f, 24000, 48000) - 0.5f) < 1e-6f, "an end trim keeps pointing at the same audio");
+        check (endAfterTrim (0.25f, 24000, 48000) == 0.0f, "an end inside the removed silence clamps to 0");
+        check (endAfterTrim (0.5f, 0, 48000) == 0.5f, "nothing trimmed, end unchanged");
+    }
 
     std::cout << std::endl;
     if (g_fails == 0)

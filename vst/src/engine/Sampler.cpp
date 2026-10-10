@@ -1,5 +1,6 @@
 #include "engine/Sampler.h"
 #include "engine/Resample.h"
+#include "engine/Trim.h"
 
 namespace sila::engine
 {
@@ -34,6 +35,22 @@ bool Sampler::addFile (const juce::File& file, int velMin, int velMax, int rrGro
     // regardless of its own rate (offline windowed-sinc; the audio thread still
     // reads the result 1:1). Files already at the device rate pass through.
     mono = resampleMonoTo (mono, reader->sampleRate, sampleRate);
+
+    // Skip leading silence (Trim.h) so padded samples don't play late. Only for a
+    // layer without its own start trim: a start the user set is a fraction of the
+    // untrimmed buffer and must keep pointing at the same audio.
+    if (start <= 0.0f)
+    {
+        const int n    = mono.getNumSamples();
+        const int lead = leadingSilence (mono.getReadPointer (0), n, sampleRate);
+        if (lead > 0)
+        {
+            juce::AudioBuffer<float> trimmed (1, n - lead);
+            trimmed.copyFrom (0, 0, mono, 0, lead, n - lead);
+            end  = endAfterTrim (end, lead, n);
+            mono = std::move (trimmed);
+        }
+    }
 
     addBuffer (std::move (mono), velMin, velMax, rrGroup, start, end);
     return true;
