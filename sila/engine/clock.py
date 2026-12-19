@@ -224,15 +224,16 @@ class PlaybackClock:
                     phase + two_pi * track.lfo.rate * self._interval
                 ) % two_pi
 
-            # Swing: shift odd-numbered 16th-notes late, even ones early so the
-            # average tempo stays exactly correct.  swing=0 = straight;
-            # swing=1 = full triplet swing (off-beat at 1.5× the on-beat gap).
+            # Swing: odd-numbered (off-beat) 16th-notes play late; even ones stay
+            # on the grid, so the tempo is unchanged.  swing=0 = straight;
+            # swing=1 = off-beat half a step late (gaps of 1.5 and 0.5 steps);
+            # triplet feel (2:1) is about 0.67.
             swing = getattr(self._seq._project, "swing", 0.0)
             swing_offset = swing * self._interval * 0.5
             if tick_count % 2 == 0:
-                step_interval = self._interval - swing_offset  # on-beat: slightly early
+                step_interval = self._interval + swing_offset  # long gap to the off-beat
             else:
-                step_interval = self._interval + swing_offset  # off-beat: delayed
+                step_interval = self._interval - swing_offset  # short gap to the next beat
 
             tick_count += 1
             next_tick += step_interval

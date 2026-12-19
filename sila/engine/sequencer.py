@@ -65,18 +65,17 @@ class Sequencer:
 
     def tick(self) -> list[TrigEvent]:
         """
-        Advance all unmuted tracks by one step. Returns events that fired.
+        Advance all tracks by one step. Returns events that fired.
+        Muted tracks, and tracks silenced by another track's solo, fire nothing
+        but keep counting, so they come back in time with the rest.
         Calls self.on_trig for each event if a callback is registered.
         """
         tracks = list(self._project.tracks)
         any_solo = any(t.solo for t in tracks)
         events: list[TrigEvent] = []
         for track in tracks:  # snapshot: add/remove mid-tick is safe
-            if track.muted:
-                continue
-            if any_solo and not track.solo:
-                continue  # silenced by another track's solo
-            event = self._evaluate_track(track)
+            silenced = track.muted or (any_solo and not track.solo)
+            event = None if silenced else self._evaluate_track(track)
             if event is not None:
                 events.append(event)
                 if self.on_trig:

@@ -912,7 +912,7 @@ let _tickPos = {}; // trackId → current displayed step index
 
 // Which global 16th-note has fired by `elapsed` ms, accounting for swing.
 // Mirrors the server clock (sila/engine/clock.py): even steps fire at
-// n*interval, odd (off-beat) steps fire swing*interval/2 *earlier* than the
+// n*interval, odd (off-beat) steps fire swing*interval/2 *later* than the
 // flat grid, so a pair of steps still spans exactly 2*interval. Without this
 // the playhead runs on a flat grid and drifts ~swing/2 of a step away from the
 // audible hit on every off-beat (most visible on tracks with off-beat trigs).
@@ -922,8 +922,8 @@ function _swungGlobalStep(elapsed) {
   const pairDur = 2 * interval;
   const pairIndex = Math.floor(elapsed / pairDur);
   const within = elapsed - pairIndex * pairDur;
-  // On-beat step occupies [0, interval-so); off-beat step occupies the rest.
-  const stepInPair = within < (interval - so) ? 0 : 1;
+  // On-beat step occupies [0, interval+so); off-beat step occupies the rest.
+  const stepInPair = within < (interval + so) ? 0 : 1;
   return pairIndex * 2 + stepInPair;
 }
 
